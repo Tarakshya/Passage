@@ -2,7 +2,7 @@
 // Pages: network first, cached copy when offline. Static assets and fonts: cache first.
 // Never cached: /api/* (scans, rates) and Supabase calls — those go to the network or fail.
 
-const VERSION = 'passage-v4';
+const VERSION = 'passage-v5'; // v5 clears any map tiles cached from failed requests
 const SHELL = ['/', '/start', '/t/demo', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
   if (cacheFirst) {
     e.respondWith(
       caches.match(req).then(hit => hit || fetch(req).then(res => {
-        if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
         return res;
       })),
     );

@@ -6,6 +6,11 @@
 //
 // Tile use follows the OSM tile policy: visible attribution, a normal Referer (see the
 // Referrer-Policy header in next.config.ts), and caching.
+//
+// Tiles are fetched with CORS (crossOrigin="anonymous"; OSM allows it), so the service worker can
+// see whether a tile really arrived and never caches a failed one. Lazy maps wait for their own
+// box to come near the screen (IntersectionObserver) rather than relying on the browser's
+// loading="lazy", which some phones never trigger for tiles inside a faded, masked layer.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -44,6 +49,16 @@ export function tilesFor(center: LatLng, z: number, w: number, h: number, focusY
 }
 
 /**
+ * Show the map once most tiles are in, or once every tile has answered and at least half arrived
+ * (a missing tile then shows as a gap in a faded map instead of hiding the whole map).
+ */
+export function mapReady(total: number, loaded: number, failed: number): boolean {
+  if (total === 0) return false;
+  if (loaded >= Math.ceil(total * 0.75)) return true;
+  return loaded + failed >= total && loaded >= Math.ceil(total / 2);
+}
+
+/**
  * `tint` adds the coloured wash used on the dark trip tile and stop hero; city cards leave it
  * off and fade the map under their own paper overlay. `lazy` defers tiles until near the screen.
  */
@@ -53,6 +68,16 @@ export function MapView({ center, zoom = 12, focusY = 0.5, tint = true, lazy = f
   const el = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [loaded, setLoaded] = useState(0);
+  const [failed, setFailed] = useState(0);
+  const [near, setNear] = useState(!lazy);
+
+  useEffect(() => {
+    if (near || !el.current) return;
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return; }
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) setNear(true); }, { rootMargin: '400px 0px' });
+    io.observe(el.current);
+    return () => io.disconnect();
+  }, [near]);
 
   useEffect(() => {
     if (!el.current) return;
@@ -65,20 +90,20 @@ export function MapView({ center, zoom = 12, focusY = 0.5, tint = true, lazy = f
   }, []);
 
   const tiles = useMemo(
-    () => (size ? tilesFor(center, zoom, size.w, size.h, focusY) : []),
-    [size, center.lat, center.lng, zoom, focusY], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (size && near ? tilesFor(center, zoom, size.w, size.h, focusY) : []),
+    [size, near, center.lat, center.lng, zoom, focusY], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // A new city starts hidden again, so the old one never shows half-replaced.
-  useEffect(() => setLoaded(0), [tiles[0]?.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ready = tiles.length > 0 && loaded >= Math.ceil(tiles.length * 0.75);
+  useEffect(() => { setLoaded(0); setFailed(0); }, [tiles[0]?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = mapReady(tiles.length, loaded, failed);
 
   return (
     <>
       <div ref={el} className="map" aria-hidden="true" style={{ opacity: ready ? 1 : 0, transition: 'opacity .35s' }}>
         {tiles.map(t => (
-          <img key={t.key} src={t.src} alt="" width={TILE} height={TILE} decoding="async" draggable={false} loading={lazy ? 'lazy' : 'eager'}
-            onLoad={() => setLoaded(c => c + 1)} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE, height: TILE }} />
+          <img key={t.key} src={t.src} alt="" width={TILE} height={TILE} decoding="async" draggable={false} crossOrigin="anonymous"
+            onLoad={() => setLoaded(c => c + 1)} onError={() => setFailed(c => c + 1)} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE, height: TILE }} />
         ))}
       </div>
       {tint && <div className="tint" style={{ opacity: ready ? undefined : 0 }} aria-hidden="true" />}
