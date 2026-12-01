@@ -115,7 +115,7 @@ function Tips({ installed, onDownload }: { installed: boolean; onDownload: () =>
     <ol className="tips">
       <li><b className="c-gold">Start with your stops.</b> Add each city and your dates. Passage lays out the route and shows what’s left to book.</li>
       <li><b className="c-lagoon">Screenshot your bookings.</b> Tap + and add a confirmation screenshot or PDF. Passage fills in the details; you confirm and save.</li>
-      <li><b className="c-lagoon">Paste your flights</b> from an email or message under the calendar. Passage files them in the right trip, or starts one for you.</li>
+      <li><b className="c-lagoon">Paste your flights</b> from an email or message: tap the calendar at the top right. Passage files them in the right trip, or starts one for you.</li>
       <li><b className="c-lagoon">Tap a city</b> to see everything booked there, plus places curated for your interests.</li>
       <li><b><span className="late">Next Up</span> warns when you’re running late.</b></li>
       <li><b className="c-lagoon">Log what you pay in the Ledger.</b> Scan a receipt; Passage works out who owes whom.</li>
@@ -180,6 +180,7 @@ export function Trips({ clean = false }: { clean?: boolean }) {
   const [how, setHow] = useState(false);
   const [creating, setCreating] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [cal, setCal] = useState(false);
   const [draft, setDraft] = useState<FormDraft | null>(null);
   const [hideSample, setHideSample] = useState(clean);
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
@@ -247,10 +248,10 @@ export function Trips({ clean = false }: { clean?: boolean }) {
   return (
     <main className="app">
       <div className="screen home">
+        <button className="icon-btn cal-open" onClick={() => setCal(true)} aria-label="Travel calendar"><Icon name="calendar_month" /></button>
         <div className="wordmark">Passage</div>
         {/* The greeting uses the phone's clock, so it's filled in after load (the server's clock can disagree). */}
         <h1 className="screen-title">{list ? `${timeOfDay(now)}.` : '\u00a0'}</h1>
-        {list && <Calendar trips={[...sorted, ...demos]} today={today} onPaste={() => setPasting(true)} />}
         {!empty && <p className="screen-sub">{sorted.length ? 'Your trips' : 'Two sample trips to explore, one under way and one finished. Or plan your own.'}</p>}
 
         {!list && <div className="skeleton" style={{ height: 150, marginTop: 22 }} />}
@@ -284,6 +285,11 @@ export function Trips({ clean = false }: { clean?: boolean }) {
           <span>{toast.msg}</span>
           {toast.undo && <button onClick={() => { toast.undo!(); setToast(null); }}>Undo</button>}
         </div>
+      )}
+      {cal && (
+        <Sheet label="Travel calendar" title="Calendar" onClose={() => setCal(false)} className="cal-sheet">
+          <Calendar trips={[...sorted, ...demos]} today={today} onPaste={() => { setCal(false); setPasting(true); }} />
+        </Sheet>
       )}
       {pasting && (
         <PasteFlights trips={sorted} onClose={() => setPasting(false)}

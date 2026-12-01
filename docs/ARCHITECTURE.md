@@ -43,7 +43,8 @@ confirmations and receipts, and each has its own tool schema (`lib/scan-prompt.t
 
 ## 2a. Travel calendar and pasted flights
 
-The home screen opens on a month calendar (`components/Calendar.tsx`, `lib/calendar.ts`): each trip
+The calendar button at the top right of the home screen opens a month calendar in a sheet
+(`components/Calendar.tsx`, `lib/calendar.ts`), so the trips list stays as it was: each trip
 is a band in its own colour from first arrival to last departure, and a plane marks every day with
 a flight. It is drawn from the same per-phone trip summaries as the list, so it needs no network.
 Tapping a day or a trip's key opens that trip.
