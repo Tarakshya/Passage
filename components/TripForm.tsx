@@ -15,8 +15,8 @@ const COLORS = ['var(--acc)', '#C9AE7A', '#A9B8FF', '#F2A7C3', '#F4F1E9', '#FFB3
 const MODES: Mode[] = ['flight', 'train', 'ferry', 'bus', 'car'];
 const CURRENCIES: Currency[] = ['EUR', 'INR', 'USD', 'GBP', 'CHF', 'JPY'];
 
-function PlaceSearch({ value, onPick, placeholder, label }: { value: Place | null; onPick: (p: PlaceHit) => void; placeholder: string; label: string }) {
-  const [q, setQ] = useState(value?.name ?? '');
+function PlaceSearch({ value, onPick, placeholder, label, hint }: { value: Place | null; onPick: (p: PlaceHit) => void; placeholder: string; label: string; hint?: string }) {
+  const [q, setQ] = useState(value?.name ?? hint ?? '');
   useEffect(() => { if (value?.name) setQ(value.name); }, [value?.name]);
   const [hits, setHits] = useState<PlaceHit[]>([]);
   const [open, setOpen] = useState(false);
@@ -57,20 +57,39 @@ interface StopDraft {
   id: string; place: Place | null; arrive: string; depart: string;
   /** A hotel booking this stop was filled from; saved as a booked stay with the trip. */
   stay?: StopFill['stay'];
+  /** A city name to search for, when a pasted flight's city wasn't found on the map. */
+  hint?: string;
 }
+/**
+ * A trip sketched from pasted flights (lib/flights.ts): cities found on the map where possible,
+ * otherwise their names are typed into the search for you to pick. Flights are filed under the
+ * legs they fly when the trip is created.
+ */
+export interface FormDraft {
+  name: string;
+  home: Place | null;
+  homeHint: string;
+  stops: { id: string; place: Place | null; hint: string; arrive: string; depart: string }[];
+  modes: Record<string, Mode>;
+  /** Keyed `${fromStopId|null}>${toStopId|null}`, like the legs below. */
+  legBookings: Record<string, Omit<Reservation, 'id' | 'legId'>[]>;
+  currency?: Currency;
+}
+
 type FillState = { kind: 'busy' } | { kind: 'done'; title: string } | { kind: 'error'; message: string };
 
-export function TripForm({ initial, onSave, onClose, canInvite = false }: { initial: Trip | null; canInvite?: boolean; onSave: (t: Trip) => Promise<void>; onClose: () => void }) {
+export function TripForm({ initial, draft, onSave, onClose, canInvite = false }: { initial: Trip | null; draft?: FormDraft; canInvite?: boolean; onSave: (t: Trip) => Promise<void>; onClose: () => void }) {
   const today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const [name, setName] = useState(initial?.name ?? '');
+  const [name, setName] = useState(initial?.name ?? draft?.name ?? '');
   const [travelers, setTravelers] = useState<Traveler[]>(initial?.travelers ?? [{ id: newId('p'), name: '', color: COLORS[0] }]);
-  const [home, setHome] = useState<Place | null>(initial?.home ?? null);
-  const [base, setBase] = useState<Currency>(initial?.baseCurrency ?? 'EUR');
+  const [home, setHome] = useState<Place | null>(initial?.home ?? draft?.home ?? null);
+  const [base, setBase] = useState<Currency>(initial?.baseCurrency ?? draft?.currency ?? 'EUR');
   const [stops, setStops] = useState<StopDraft[]>(
     initial ? sortedStops(initial).map(s => ({ id: s.id, place: s, arrive: s.arrive, depart: s.depart }))
+      : draft?.stops.length ? draft.stops.map(s => ({ id: s.id, place: s.place, hint: s.hint, arrive: s.arrive, depart: s.depart }))
       : [{ id: newId('s'), place: null, arrive: addDays(today, 30), depart: addDays(today, 33) }],
   );
-  const [modes, setModes] = useState<Record<string, Mode>>(() => Object.fromEntries((initial?.legs ?? []).map(l => [`${l.from}>${l.to}`, l.mode])));
+  const [modes, setModes] = useState<Record<string, Mode>>(() => initial ? Object.fromEntries(initial.legs.map(l => [`${l.from}>${l.to}`, l.mode])) : draft?.modes ?? {});
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
@@ -136,6 +155,8 @@ export function TripForm({ initial, onSave, onClose, canInvite = false }: { init
         ...(initial?.reservations ?? []).filter(r => (r.stopId ? stopIds.has(r.stopId) : r.legId ? legIds.has(r.legId) : false)),
         // Stays the stops were filled from.
         ...stops.filter(s => s.stay).map((s): Reservation => ({ ...s.stay!, id: newId('r'), stopId: s.id })),
+        // Flights pasted on the home screen, on the legs they fly.
+        ...(initial ? [] : legs.flatMap((l, i) => (draft?.legBookings[legKeys[i]] ?? []).map((b): Reservation => ({ ...b, id: newId('r'), legId: l.id })))),
       ],
       expenses: initial?.expenses ?? [],
       isDemo: initial?.isDemo ?? false,
@@ -172,6 +193,11 @@ export function TripForm({ initial, onSave, onClose, canInvite = false }: { init
           autoComplete="off" autoCorrect="off" name="passage-trip-name" />
         {tried && errors.name && <div className="help warn">{errors.name}</div>}
       </div>
+      {!initial && draft && Object.values(draft.legBookings).flat().length > 0 && (
+        <div className="scan-note ok"><Icon name="check_circle" fill /><span>
+          {Object.values(draft.legBookings).flat().length === 1 ? 'Your pasted flight is' : `Your ${Object.values(draft.legBookings).flat().length} pasted flights are`} added as booked when you create the trip. Add your name, then check the cities and dates.
+        </span></div>
+      )}
 
       <div className="field">
         <span className="label">Travelers</span>
@@ -207,7 +233,7 @@ export function TripForm({ initial, onSave, onClose, canInvite = false }: { init
 
       <div className="field">
         <span className="label">Starting from</span>
-        <PlaceSearch value={home} placeholder="Bangalore" label="Home city" onPick={p => setHome({ name: p.name, country: p.country, lat: p.lat, lng: p.lng, tz: p.tz })} />
+        <PlaceSearch value={home} hint={draft?.homeHint} placeholder="Bangalore" label="Home city" onPick={p => setHome({ name: p.name, country: p.country, lat: p.lat, lng: p.lng, tz: p.tz })} />
         {tried && errors.home && <div className="help warn">{errors.home}</div>}
       </div>
 
@@ -230,7 +256,7 @@ export function TripForm({ initial, onSave, onClose, canInvite = false }: { init
                 {stops.length > 1 && <button className="close-btn" aria-label="Remove stop" onClick={() => setStops(st => st.filter(x => x.id !== s.id))}><Icon name="close" /></button>}
               </div>
               <div style={{ marginTop: 10 }}>
-                <PlaceSearch value={s.place} placeholder="Search a city" label={`Stop ${i + 1} city`} onPick={p => setStop(s.id, { place: { name: p.name, country: p.country, lat: p.lat, lng: p.lng, tz: p.tz } })} />
+                <PlaceSearch value={s.place} hint={s.hint} placeholder="Search a city" label={`Stop ${i + 1} city`} onPick={p => setStop(s.id, { place: { name: p.name, country: p.country, lat: p.lat, lng: p.lng, tz: p.tz } })} />
               </div>
               {fill[s.id]?.kind === 'done' ? (
                 <div className="scan-note ok"><Icon name="check_circle" fill /><span>Filled from your booking at {(fill[s.id] as { title: string }).title}. It’s added as a booked stay. Check the dates.</span></div>

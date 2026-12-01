@@ -6,7 +6,7 @@ import { bookingProgress, currentStop, sortedStops, tripCountdown, tripDates } f
 import type { Reservation, Trip } from './types';
 
 const CODES: Record<string, string> = {
-  bangalore: 'BLR', bengaluru: 'BLR', mumbai: 'BOM', delhi: 'DEL', 'new delhi': 'DEL', chennai: 'MAA', hyderabad: 'HYD', kolkata: 'CCU', goa: 'GOI',
+  bangalore: 'BLR', bengaluru: 'BLR', mumbai: 'BOM', delhi: 'DEL', 'new delhi': 'DEL', chennai: 'MAA', hyderabad: 'HYD', kolkata: 'CCU', goa: 'GOI', colombo: 'CMB', kathmandu: 'KTM', male: 'MLE',
   vienna: 'VIE', wien: 'VIE', brussels: 'BRU', bruxelles: 'BRU', hvar: 'HVR', salzburg: 'SZG', dubrovnik: 'DBV', split: 'SPU', zagreb: 'ZAG', london: 'LON', paris: 'PAR', rome: 'ROM',
   milan: 'MIL', venice: 'VCE', florence: 'FLR', barcelona: 'BCN', madrid: 'MAD', lisbon: 'LIS', porto: 'OPO', amsterdam: 'AMS', berlin: 'BER',
   munich: 'MUC', zurich: 'ZRH', geneva: 'GVA', prague: 'PRG', budapest: 'BUD', athens: 'ATH', istanbul: 'IST', dubai: 'DXB', singapore: 'SIN',
@@ -107,6 +107,8 @@ export interface TripSummary {
   booked: number;
   total: number;
   isDemo?: boolean;
+  /** Days with a flight, for the calendar: local departure date and "BLR → CMB". */
+  flights?: { date: string; route: string }[];
 }
 
 export function tripSummary(trip: Trip): TripSummary {
@@ -120,6 +122,9 @@ export function tripSummary(trip: Trip): TripSummary {
     booked: p.booked,
     total: p.total,
     isDemo: trip.isDemo || undefined,
+    flights: trip.reservations.filter(r => r.type === 'flight')
+      .map(r => ({ date: r.startLocal.slice(0, 10), route: r.route ?? r.title }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
   };
 }
 

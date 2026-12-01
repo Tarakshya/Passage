@@ -41,6 +41,28 @@ confirmations and receipts, and each has its own tool schema (`lib/scan-prompt.t
   with no image or content stored. `npm run eval:scan` scores field accuracy on real documents;
   the launch bar is 95%.
 
+## 2a. Travel calendar and pasted flights
+
+The home screen opens on a month calendar (`components/Calendar.tsx`, `lib/calendar.ts`): each trip
+is a band in its own colour from first arrival to last departure, and a plane marks every day with
+a flight. It is drawn from the same per-phone trip summaries as the list, so it needs no network.
+Tapping a day or a trip's key opens that trip.
+
+**Paste flight details** sends the text to `/api/flights`, which reads it with the scan model and a
+JSON schema (`lib/flights-prompt.ts`): one entry per flight with airport codes, cities, terminals,
+local times and time zones. Nothing is invented; assumptions (a year, "13:25pm") come back in an
+`unsure` note that the check screen shows in gold. Then (`lib/flights.ts`, all pure and tested):
+
+- **A trip of yours covers the dates** (give or take a day): each flight is filed under the leg it
+  flies, by city names first and dates second, marked booked. A flight already there (same number,
+  same day) is skipped. A later return flight stretches the last stop's dates to fit.
+- **No trip fits:** a new trip is sketched — home is where the first flight leaves, every city you
+  stay a night or more becomes a stop, a same-day change of planes does not — and opens in the
+  normal new-trip form with the flights attached to their legs, so you add your name and check it.
+
+Reads count against the scan quota; on the home screen there is no trip yet, so they use a per-phone
+key and fall into the server's shared pool for unknown tokens.
+
 ## 2b. Recommendations: researched per traveler, per city
 
 Each traveler picks five interests and can share one page they love. In any city, tapping
