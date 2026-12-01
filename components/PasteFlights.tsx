@@ -165,7 +165,7 @@ export function PasteFlights({ trips, onClose, onDraft, onOpen }: {
             </button>
           )}
           {step.k === 'paste' && step.error && <div className="scan-note bad"><Icon name="error" fill /><span>{step.error}</span></div>}
-          <p className="sheet-tip">Claude reads the text. You check every flight before anything is saved.</p>
+          <p className="sheet-tip">Passage reads the text. You check every flight before anything is saved.</p>
         </>
       )}
       {step.k === 'check' && (
