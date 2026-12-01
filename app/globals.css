@@ -643,7 +643,7 @@ button.stamp::after { content: ''; position: absolute; inset: -10px -6px; }
 /* Travel calendar: a sheet opened from the calendar button at the top right of the home screen.
    Each trip is a soft band in its own colour, with a plane on flying days. */
 .home { position: relative; }
-.cal-open { position: absolute; top: calc(var(--safe-top) + 14px); right: 18px; z-index: 2; background: var(--deck); }
+.cal-open { position: absolute; top: calc(var(--safe-top) + 34px); right: 18px; z-index: 2; background: var(--deck); }
 .cal { margin-top: 2px; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 6px; }
 .cal-head h2 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 23px; letter-spacing: -.005em; }
