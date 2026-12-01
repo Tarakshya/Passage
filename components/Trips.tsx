@@ -7,9 +7,11 @@ import { buildDemoTrip, buildPastTrip, isSampleToken } from '@/lib/demo';
 import { placeCode, sortTrips, summaryStatus, ticketRange, timeOfDay, tripSummary, type TripSummary } from '@/lib/home';
 import { forgetTrip, knownTrips, restoreTrip, useNow, useTemp } from '@/lib/hooks';
 import { storeFor } from '@/lib/store';
-import { daysBetween } from '@/lib/time';
+import { daysBetween, todayIn } from '@/lib/time';
 import type { Trip } from '@/lib/types';
-import { TripForm } from './TripForm';
+import { Calendar } from './Calendar';
+import { PasteFlights } from './PasteFlights';
+import { TripForm, type FormDraft } from './TripForm';
 import { ArrivedStamp, Icon, Sheet } from './ui';
 
 /** Saves a brand-new trip, makes its creator the admin on this phone, and opens it. */
@@ -113,6 +115,7 @@ function Tips({ installed, onDownload }: { installed: boolean; onDownload: () =>
     <ol className="tips">
       <li><b className="c-gold">Start with your stops.</b> Add each city and your dates. Passage lays out the route and shows what’s left to book.</li>
       <li><b className="c-lagoon">Screenshot your bookings.</b> Tap + and add a confirmation screenshot or PDF. Passage fills in the details; you confirm and save.</li>
+      <li><b className="c-lagoon">Paste your flights</b> from an email or message: tap the calendar at the top right. Passage files them in the right trip, or starts one for you.</li>
       <li><b className="c-lagoon">Tap a city</b> to see everything booked there, plus places curated for your interests.</li>
       <li><b><span className="late">Next Up</span> warns when you’re running late.</b></li>
       <li><b className="c-lagoon">Log what you pay in the Ledger.</b> Scan a receipt; Passage works out who owes whom.</li>
@@ -176,6 +179,9 @@ export function Trips({ clean = false }: { clean?: boolean }) {
   const [list, setList] = useState<TripSummary[] | null>(null);
   const [how, setHow] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [cal, setCal] = useState(false);
+  const [draft, setDraft] = useState<FormDraft | null>(null);
   const [hideSample, setHideSample] = useState(clean);
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
   const [install, setInstall] = useState(false);
@@ -237,10 +243,12 @@ export function Trips({ clean = false }: { clean?: boolean }) {
   const city = live ? summaryStatus(live, now).city : null;
   const temp = useTemp(city);
   const empty = list !== null && !sorted.length && !demo;
+  const today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone, now);
 
   return (
     <main className="app">
       <div className="screen home">
+        <button className="icon-btn cal-open" onClick={() => setCal(true)} aria-label="Travel calendar"><Icon name="calendar_month" /></button>
         <div className="wordmark">Passage</div>
         {/* The greeting uses the phone's clock, so it's filled in after load (the server's clock can disagree). */}
         <h1 className="screen-title">{list ? `${timeOfDay(now)}.` : '\u00a0'}</h1>
@@ -278,7 +286,20 @@ export function Trips({ clean = false }: { clean?: boolean }) {
           {toast.undo && <button onClick={() => { toast.undo!(); setToast(null); }}>Undo</button>}
         </div>
       )}
-      {creating && <TripForm initial={null} onSave={t => createTrip(t, href => router.push(href))} onClose={() => setCreating(false)} />}
+      {cal && (
+        <Sheet label="Travel calendar" title="Calendar" onClose={() => setCal(false)} className="cal-sheet">
+          <Calendar trips={[...sorted, ...demos]} today={today} onPaste={() => { setCal(false); setPasting(true); }} />
+        </Sheet>
+      )}
+      {pasting && (
+        <PasteFlights trips={sorted} onClose={() => setPasting(false)}
+          onDraft={d => { setPasting(false); setDraft(d); }}
+          onOpen={token => router.push(`/t/${token}`)} />
+      )}
+      {(creating || draft) && (
+        <TripForm initial={null} draft={draft ?? undefined} onSave={t => createTrip(t, href => router.push(href))}
+          onClose={() => { setCreating(false); setDraft(null); }} />
+      )}
     </main>
   );
 }

@@ -72,7 +72,7 @@ export function knownTrips(): KnownTrip[] {
   } catch { return []; }
 }
 
-function rememberTrip(trip: Trip) {
+export function rememberTrip(trip: Trip) {
   try {
     const rest = knownTrips().filter(t => t.token !== trip.token);
     localStorage.setItem(KNOWN, JSON.stringify([tripSummary(trip), ...rest].slice(0, 20)));
