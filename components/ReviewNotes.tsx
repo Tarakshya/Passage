@@ -2,7 +2,7 @@
 
 // Review notes: a small "Note" button that exists only on T's private review link. T taps it on
 // any screen, types or dictates a note, and the note is saved on the phone with where it was made
-// (page, open panel, last thing tapped). "Copy notes for Claude" puts them all on the clipboard to
+// (page, open panel, last thing tapped). "Copy notes" puts them all on the clipboard to
 // paste into chat. Nothing is sent anywhere; the live app never shows this.
 
 import { useEffect, useRef, useState } from 'react';
@@ -94,7 +94,7 @@ export function ReviewNotes() {
     ...notes.map((n, i) => `${i + 1}. [${n.where}]\n   ${n.text}`),
   ].join('\n');
   const copy = async () => {
-    try { await navigator.clipboard.writeText(exportText); setFlash('Copied. Paste it into your chat with Claude.'); }
+    try { await navigator.clipboard.writeText(exportText); setFlash('Copied. Paste them into our chat.'); }
     catch { copyBox.current?.focus(); copyBox.current?.select(); setFlash('Select all and copy the text below'); }
   };
 
@@ -138,7 +138,7 @@ export function ReviewNotes() {
                 </ol>
                 {notes.length > 0 ? (
                   <>
-                    <button className="btn-primary" onClick={copy}><Icon name="content_copy" /> Copy notes for Claude</button>
+                    <button className="btn-primary" onClick={copy}><Icon name="content_copy" /> Copy notes</button>
                     <textarea ref={copyBox} className="rn-copybox" readOnly value={exportText} aria-label="Notes as text" />
                     <button className="btn-quiet" onClick={clearAll}>{sure ? 'Tap again to delete all notes' : 'Clear all notes'}</button>
                   </>
