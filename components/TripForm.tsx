@@ -40,7 +40,7 @@ function PlaceSearch({ value, onPick, placeholder, label, hint }: { value: Place
       </div>
       {open && q.trim().length > 1 && (
         <div className="suggest" role="listbox">
-          {err && <div className="help" style={{ padding: 12 }}>Can’t search places offline.</div>}
+          {err && <div className="help" style={{ padding: 12 }}>Couldn’t reach city search. Check your connection and type again.</div>}
           {hits.map(h => (
             <button key={`${h.name}${h.lat}`} role="option" aria-selected={false} onClick={() => { onPick(h); setQ(h.name); setOpen(false); }}>
               <span aria-hidden="true">{flag(h.country)}</span>
@@ -185,8 +185,9 @@ export function TripForm({ initial, draft, onSave, onClose, canInvite = false }:
   const setStop = (id: string, patch: Partial<StopDraft>) => setStops(s => s.map(x => (x.id === id ? { ...x, ...patch } : x)));
 
   return (
-    <Sheet label={initial ? 'Edit trip' : 'New trip'} title={initial ? 'Edit trip' : 'New trip'} onClose={onClose} tall
-      footer={<button className="btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : initial ? 'Save trip' : 'Create trip'}</button>}>
+    // The save button sits at the end of the form, not pinned to the bottom: pinned, it floated
+    // above the keyboard in the middle of the screen while people were typing.
+    <Sheet label={initial ? 'Edit trip' : 'New trip'} title={initial ? 'Edit trip' : 'New trip'} onClose={onClose} tall>
       <div className="field" style={{ marginTop: 6 }}>
         <label className="label" htmlFor="trip-name">Trip name</label>
         <input id="trip-name" className="input" value={name} onChange={e => setName(e.target.value)} placeholder="Give your trip a name"
@@ -304,6 +305,10 @@ export function TripForm({ initial, draft, onSave, onClose, canInvite = false }:
         if (f && fillFor.current) void fillStop(fillFor.current, f);
       }} />
       {saveErr && <div className="scan-note bad" style={{ marginTop: 16 }}><Icon name="error" fill /><span>Couldn’t save: {saveErr}</span></div>}
+      {tried && Object.values(errors).some(Boolean) && <div className="help warn" style={{ marginTop: 16 }}>{Object.values(errors).filter(Boolean)[0]}.</div>}
+      <div className="form-end">
+        <button className="btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : initial ? 'Save trip' : 'Create trip'}</button>
+      </div>
     </Sheet>
   );
 }
