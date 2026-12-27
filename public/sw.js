@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.pathname.startsWith('/api/') || url.hostname.endsWith('supabase.co') || url.hostname === 'photon.komoot.io') return;
+  if (url.pathname.startsWith('/api/') || url.hostname.endsWith('supabase.co')) return;
 
   const cacheFirst = url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') ||
     url.hostname === 'tile.openstreetmap.org';

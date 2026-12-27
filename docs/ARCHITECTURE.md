@@ -182,8 +182,10 @@ without losing it. The same reducer replays the outbox over the last cached copy
   nobody pans. The static version needs no key, appears almost at once, and is cached offline.
   It follows the OSM tile policy: visible credit, a Referer, caching. Each city stub carries a fixed map of its own city. If tiles don't
   arrive, the plain card stays.
-- **Place search:** Photon (OpenStreetMap). Time zones come from `tz-lookup` on the device, so a
-  stop's zone never depends on a network call.
+- **Place search:** the phone calls Passage's own `/api/places`, which asks Photon (OpenStreetMap)
+  and falls back to Open-Meteo's geocoder if Photon fails or finds nothing (`lib/places-server.ts`).
+  Going through our server means a browser's privacy setting or content blocker can't stop the city
+  search. Time zones come from `tz-lookup` on the device, so a stop's zone never depends on a network call.
 - **Security headers:** strict CSP limited to the hosts the app talks to, an origin-only referrer
   (OpenStreetMap needs one; trip tokens in paths are never sent), and
   `frame-ancestors 'none'`.
