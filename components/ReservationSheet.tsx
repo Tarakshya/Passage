@@ -128,6 +128,8 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
       return;
     }
     const ctx = scanContext(trip, todayIn(firstStop?.tz ?? 'UTC'));
+    // On a flight or train form (e.g. opened from a leg), look for the journey back at the same time.
+    const early = transit ? scan('return', trip.token, media, ctx) : null;
     const res = await scan('booking', trip.token, media, ctx);
     if (!res.ok) { setScanState({ kind: 'error', message: res.message }); return; }
     const r: BookingScan = res.result;
@@ -143,8 +145,12 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
     applyScan(r, res.ms);
     // Flight and train tickets: a second, small read looks for a journey back on the same ticket.
     if (r.type.value && ['flight', 'train', 'ferry', 'bus'].includes(r.type.value)) {
+      // Saving waits for this (a few seconds, never more than 10), so the return is always offered.
       setCheckingReturn(true);
-      const back = await scan('return', trip.token, media, ctx);
+      const back = await Promise.race([
+        early ?? scan('return', trip.token, media, ctx),
+        new Promise<{ ok: false; message: string }>(r => setTimeout(() => r({ ok: false, message: 'timeout' }), 10_000)),
+      ]);
       setCheckingReturn(false);
       if (back.ok && back.result.hasReturn && back.result.startLocal.value) setNextReturn(back.result);
     }
@@ -293,7 +299,9 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
       title={editing ? 'Edit reservation' : 'New reservation'}
       onClose={onClose}
       tall
-      footer={dup && nextReturn
+      footer={checkingReturn
+        ? <button className="btn-primary" disabled>Checking for a return journey…</button>
+        : dup && nextReturn
         ? <button className="btn-primary" onClick={loadReturn}>Already added · add the return</button>
         : <button className="btn-primary" onClick={save} disabled={scanState.kind === 'busy' || Boolean(dup)}>{dup ? 'Already added' : editing ? 'Save changes' : nextReturn ? 'Save, then add the return' : 'Save reservation'}</button>}
     >
