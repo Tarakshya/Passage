@@ -3,7 +3,7 @@
 // Prepares a file for /api/scan. Images are downscaled to 1568 px on the long edge (the size
 // Claude's vision works at anyway), which cuts upload time and input tokens on phone photos.
 
-import type { BookingScan, ReceiptScan } from './schema';
+import type { BookingScan, ReceiptScan, ReturnScan } from './schema';
 import type { ScanContext } from './scan-prompt';
 import type { Trip } from './types';
 import { legLabel, sortedStops } from './trip';
@@ -58,7 +58,8 @@ type ScanResponse<K> = { ok: true; result: K; ms: number } | { ok: false; messag
 
 export async function scan(kind: 'booking', token: string, media: Media, ctx: ScanContext): Promise<ScanResponse<BookingScan>>;
 export async function scan(kind: 'receipt', token: string, media: Media, ctx: ScanContext): Promise<ScanResponse<ReceiptScan>>;
-export async function scan(kind: 'booking' | 'receipt', token: string, media: Media, ctx: ScanContext) {
+export async function scan(kind: 'return', token: string, media: Media, ctx: ScanContext): Promise<ScanResponse<ReturnScan>>;
+export async function scan(kind: 'booking' | 'receipt' | 'return', token: string, media: Media, ctx: ScanContext) {
   try {
     const res = await fetch('/api/scan', {
       method: 'POST',
