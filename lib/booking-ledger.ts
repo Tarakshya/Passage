@@ -34,21 +34,14 @@ export function bookingExpense(r: Reservation, trip: Trip, payerId: string, now:
 
 const norm = (s: string | null | undefined) => (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-const TRANSIT = new Set(['flight', 'train', 'ferry', 'bus', 'car']);
-
 /**
- * An existing booking that this one repeats: the same confirmation number, or the same kind of
+ * An existing booking that this one repeats: same confirmation number, or the same kind of
  * booking with the same name starting at the same time.
- * One flight or train reference (a PNR) often covers several journeys, such as a round trip, so for
- * transit a shared reference only counts when it is also the same journey: the same departure time,
- * or the same route on the same day. Otherwise the return on a round-trip ticket was refused.
  */
 export function findDuplicate(trip: Trip, c: Pick<Reservation, 'id' | 'type' | 'title' | 'startLocal' | 'confirmation'>): Reservation | undefined {
   const conf = norm(c.confirmation);
-  const sameJourney = (r: Reservation) =>
-    r.startLocal === c.startLocal || (r.startLocal.slice(0, 10) === c.startLocal.slice(0, 10) && norm(r.title) === norm(c.title));
   return trip.reservations.find(r => r.id !== c.id && (
-    (conf.length >= 4 && norm(r.confirmation) === conf && (!(TRANSIT.has(c.type) || TRANSIT.has(r.type)) || sameJourney(r))) ||
+    (conf.length >= 4 && norm(r.confirmation) === conf) ||
     (r.type === c.type && norm(r.title) !== '' && norm(r.title) === norm(c.title) && r.startLocal === c.startLocal)
   ));
 }

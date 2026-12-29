@@ -77,9 +77,7 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
   const [scannedTz, setScannedTz] = useState<{ start?: string; end?: string }>({});
   const [source, setSource] = useState<'manual' | 'scan'>(initial?.source ?? 'manual');
   const [low, setLow] = useState<Set<Field>>(new Set());
-  const [scanState, setScanState] = useState<{ kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; ms: number; lows: number; returnLeg?: boolean } | { kind: 'error'; message: string }>({ kind: 'idle' });
-  // A round-trip ticket: the journey back, offered once the outbound is saved (or already there).
-  const [nextReturn, setNextReturn] = useState<NonNullable<BookingScan['returnTrip']> | null>(null);
+  const [scanState, setScanState] = useState<{ kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; ms: number; lows: number } | { kind: 'error'; message: string }>({ kind: 'idle' });
   const [tried, setTried] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const editing = Boolean(initial);
@@ -177,35 +175,6 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
     setStatus('booked');
     setLow(lows);
     setScanState({ kind: 'done', ms, lows: lows.size });
-    setNextReturn(r.returnTrip && r.returnTrip.startLocal.value ? r.returnTrip : null);
-  }
-
-  /** Switch the form to the journey back on a round-trip ticket. Same reference; no price, as the
-   *  ticket's total is already on the outbound, so the Ledger doesn't count it twice. */
-  function loadReturn() {
-    const rt = nextReturn;
-    if (!rt) return;
-    setNextReturn(null);
-    const lows = new Set<Field>();
-    const val = <T,>(f: { value: T | null; confidence: 'high' | 'low' }, field: Field) => { if (f.value != null && f.confidence === 'low') lows.add(field); return f.value; };
-    const outbound = trip.legs.find(l => l.id === legId);
-    const back = rt.suggestedLegId.value && trip.legs.some(l => l.id === rt.suggestedLegId.value)
-      ? rt.suggestedLegId.value
-      : trip.legs.find(l => outbound && l.from === outbound.to && l.to === outbound.from)?.id ?? null;
-    if (back) { setLegId(back); if (rt.suggestedLegId.confidence === 'low' || !rt.suggestedLegId.value) lows.add('target'); } else lows.add('target');
-    const reversed = title.includes('→') ? title.split('→').map(x => x.trim()).reverse().join(' → ') : title;
-    setTitle(val(rt.title, 'title') ?? reversed);
-    const st = val(rt.startLocal, 'start'); if (st) { setStartD(st.slice(0, 10)); setStartT(st.slice(11, 16)); }
-    const en = val(rt.endLocal, 'end'); setEndD(en ? en.slice(0, 10) : ''); setEndT(en ? en.slice(11, 16) : '');
-    setScannedTz({ start: rt.startTz.value ?? undefined, end: rt.endTz.value ?? undefined });
-    setRoute(val(rt.route, 'route') ?? (route.includes('→') ? route.split('→').map(x => x.trim()).reverse().join(' → ') : ''));
-    setService(val(rt.service, 'service') ?? '');
-    setSeat(val(rt.seat, 'seat') ?? '');
-    setAddress(''); setPrice(''); setCancelBy('');
-    setStatus('booked');
-    setTried(false);
-    setLow(lows);
-    setScanState({ kind: 'done', ms: scanState.kind === 'done' ? scanState.ms : 0, lows: lows.size, returnLeg: true });
   }
 
   // A file chosen from a stop card's Upload chip arrives with the prefill.
@@ -256,7 +225,6 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
       const near = targetFor(trip, { ...r, lat: null, lng: null });
       if (near) void geocodeAddress(r.address, near).then(p => p && onSave({ ...r, ...p }));
     }
-    if (nextReturn) { loadReturn(); return; }
     onClose();
   }
 
@@ -285,9 +253,7 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
       title={editing ? 'Edit reservation' : 'New reservation'}
       onClose={onClose}
       tall
-      footer={dup && nextReturn
-        ? <button className="btn-primary" onClick={loadReturn}>Already added · add the return</button>
-        : <button className="btn-primary" onClick={save} disabled={scanState.kind === 'busy' || Boolean(dup)}>{dup ? 'Already added' : editing ? 'Save changes' : nextReturn ? 'Save, then add the return' : 'Save reservation'}</button>}
+      footer={<button className="btn-primary" onClick={save} disabled={scanState.kind === 'busy' || Boolean(dup)}>{dup ? 'Already added' : editing ? 'Save changes' : 'Save reservation'}</button>}
     >
       <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void runScan(f); }} />
       <button className={`autofill ${scanState.kind === 'busy' ? 'busy' : ''}`} onClick={() => fileRef.current?.click()} disabled={scanState.kind === 'busy'}>
@@ -300,7 +266,7 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
       {scanState.kind === 'done' && (
         <div className={`scan-note ${scanState.lows ? 'warn' : 'ok'}`} role="status">
           <Icon name={scanState.lows ? 'info' : 'check_circle'} fill />
-          <span>{scanState.returnLeg ? 'Your return journey, from the same ticket. Its price stays on the outbound so the Ledger counts it once.' : `Read in ${(scanState.ms / 1000).toFixed(1)} s.`} {scanState.lows ? `Check the ${scanState.lows} highlighted ${scanState.lows === 1 ? 'field' : 'fields'}, then save.` : 'Have a look, then save.'}{!scanState.returnLeg && nextReturn ? ' This ticket also has your return; it comes next.' : ''}</span>
+          <span>Read in {(scanState.ms / 1000).toFixed(1)} s. {scanState.lows ? `Check the ${scanState.lows} highlighted ${scanState.lows === 1 ? 'field' : 'fields'}, then save.` : 'Have a look, then save.'}</span>
         </div>
       )}
       {dup && (
