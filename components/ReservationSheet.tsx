@@ -6,7 +6,7 @@ import { findDuplicate } from '@/lib/booking-ledger';
 import { geocodeAddress } from '@/lib/geo';
 import { newId } from '@/lib/mutations';
 import { prepareFile, scan, scanContext } from '@/lib/scan-client';
-import type { BookingScan, ReceiptScan } from '@/lib/schema';
+import type { BookingScan, ReceiptScan, ReturnScan } from '@/lib/schema';
 import { fmtDay, todayIn } from '@/lib/time';
 import { placeCode } from '@/lib/home';
 import { flag, legLabel, placeName, sortedStops, targetFor } from '@/lib/trip';
@@ -79,7 +79,8 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
   const [low, setLow] = useState<Set<Field>>(new Set());
   const [scanState, setScanState] = useState<{ kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; ms: number; lows: number; returnLeg?: boolean } | { kind: 'error'; message: string }>({ kind: 'idle' });
   // A round-trip ticket: the journey back, offered once the outbound is saved (or already there).
-  const [nextReturn, setNextReturn] = useState<NonNullable<BookingScan['returnTrip']> | null>(null);
+  const [nextReturn, setNextReturn] = useState<ReturnScan | null>(null);
+  const [checkingReturn, setCheckingReturn] = useState(false);
   const [tried, setTried] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const editing = Boolean(initial);
@@ -140,6 +141,13 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
       return;
     }
     applyScan(r, res.ms);
+    // Flight and train tickets: a second, small read looks for a journey back on the same ticket.
+    if (r.type.value && ['flight', 'train', 'ferry', 'bus'].includes(r.type.value)) {
+      setCheckingReturn(true);
+      const back = await scan('return', trip.token, media, ctx);
+      setCheckingReturn(false);
+      if (back.ok && back.result.hasReturn && back.result.startLocal.value) setNextReturn(back.result);
+    }
   }
 
   function applyScan(r: BookingScan, ms: number) {
@@ -177,7 +185,7 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
     setStatus('booked');
     setLow(lows);
     setScanState({ kind: 'done', ms, lows: lows.size });
-    setNextReturn(r.returnTrip && r.returnTrip.startLocal.value ? r.returnTrip : null);
+    setNextReturn(null);
   }
 
   /** Switch the form to the journey back on a round-trip ticket. Same reference; no price, as the
@@ -300,7 +308,7 @@ export function ReservationSheet({ trip, initial, prefill, onSave, onDelete, onC
       {scanState.kind === 'done' && (
         <div className={`scan-note ${scanState.lows ? 'warn' : 'ok'}`} role="status">
           <Icon name={scanState.lows ? 'info' : 'check_circle'} fill />
-          <span>{scanState.returnLeg ? 'Your return journey, from the same ticket. Its price stays on the outbound so the Ledger counts it once.' : `Read in ${(scanState.ms / 1000).toFixed(1)} s.`} {scanState.lows ? `Check the ${scanState.lows} highlighted ${scanState.lows === 1 ? 'field' : 'fields'}, then save.` : 'Have a look, then save.'}{!scanState.returnLeg && nextReturn ? ' This ticket also has your return; it comes next.' : ''}</span>
+          <span>{scanState.returnLeg ? 'Your return journey, from the same ticket. Its price stays on the outbound so the Ledger counts it once.' : `Read in ${(scanState.ms / 1000).toFixed(1)} s.`} {scanState.lows ? `Check the ${scanState.lows} highlighted ${scanState.lows === 1 ? 'field' : 'fields'}, then save.` : 'Have a look, then save.'}{!scanState.returnLeg && nextReturn ? ' This ticket also has your return; it comes next.' : ''}{!scanState.returnLeg && checkingReturn ? ' Checking the ticket for a return journey…' : ''}</span>
         </div>
       )}
       {dup && (

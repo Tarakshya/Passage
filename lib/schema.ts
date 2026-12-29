@@ -83,14 +83,17 @@ export const BookingScanSchema = z.object({
   cancelBy: field(local),
   suggestedStopId: field(z.string()),
   suggestedLegId: field(z.string()),
-  // Round-trip tickets: the journey back. Optional so an older reply still parses.
-  returnTrip: z.object({
-    title: field(z.string()), startLocal: field(local), startTz: field(z.string()),
-    endLocal: field(local), endTz: field(z.string()), route: field(z.string()),
-    service: field(z.string()), seat: field(z.string()), suggestedLegId: field(z.string()),
-  }).optional(),
 });
 export type BookingScan = z.infer<typeof BookingScanSchema>;
+
+/** The journey back on a round-trip ticket (a second, small read: see RETURN_TOOL). */
+export const ReturnScanSchema = z.object({
+  hasReturn: z.boolean(),
+  title: field(z.string()), startLocal: field(local), startTz: field(z.string()),
+  endLocal: field(local), endTz: field(z.string()), route: field(z.string()),
+  service: field(z.string()), seat: field(z.string()), suggestedLegId: field(z.string()),
+});
+export type ReturnScan = z.infer<typeof ReturnScanSchema>;
 
 export const ReceiptScanSchema = z.object({
   isReceipt: z.boolean(),

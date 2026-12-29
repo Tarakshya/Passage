@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { findDuplicate } from '../lib/booking-ledger';
 import { fromToolInput } from '../lib/scan-prompt';
-import { BookingScanSchema } from '../lib/schema';
+import { BookingScanSchema, ReturnScanSchema } from '../lib/schema';
+import { BOOKING_TOOL, RETURN_TOOL } from '../lib/scan-prompt';
 import type { Reservation, Trip } from '../lib/types';
 
 const outbound = { id: 'r-out', type: 'flight', title: 'Bengaluru → Goa', startLocal: '2027-01-08T06:10', confirmation: 'K7QX2P' } as Reservation;
@@ -18,19 +19,19 @@ describe('round-trip tickets', () => {
     expect(findDuplicate(trip, { id: 'new', type: 'flight', title: 'Bengaluru → Goa', startLocal: '2027-01-08T06:10', confirmation: 'k7qx2p' })?.id).toBe('r-out');
     expect(findDuplicate(trip, { id: 'new', type: 'flight', title: 'Bengaluru → Goa', startLocal: '2027-01-08T06:15', confirmation: 'K7QX2P' })?.id).toBe('r-out');
   });
-  it('reads the journey back from the reader’s reply', () => {
+  it('reads the journey back from the second, small read', () => {
     const f = (value: string, confidence = 'high') => ({ value, confidence });
-    const reply = {
-      isBooking: true, reason: '', type: f('flight'), title: f('Bengaluru → Goa'), startLocal: f('2027-01-08T06:10'), startTz: f('Asia/Kolkata'),
-      endLocal: f('2027-01-08T07:20'), endTz: f('Asia/Kolkata'), address: f(''), city: f('Goa'), route: f('BLR → GOI'), service: f('6E 501'),
-      seat: f(''), confirmation: f('K7QX2P'), price: f('9840'), currency: f('INR'), cancelBy: f(''), suggestedStopId: f(''), suggestedLegId: f('l1'),
-      returnTrip: { title: f('Goa → Bengaluru'), startLocal: f('2027-01-12T21:40'), startTz: f('Asia/Kolkata'), endLocal: f('2027-01-12T22:55'),
-        endTz: f('Asia/Kolkata'), route: f('GOI → BLR'), service: f('6E 504'), seat: f(''), suggestedLegId: f('l2', 'low') },
-    };
-    const parsed = BookingScanSchema.parse(fromToolInput(reply, ['price', 'total']));
-    expect(parsed.price.value).toBe(9840);
-    expect(parsed.returnTrip?.startLocal.value).toBe('2027-01-12T21:40');
-    expect(parsed.returnTrip?.seat.value).toBeNull();
+    const reply = { hasReturn: true, title: f('Goa → Bengaluru'), startLocal: f('2027-01-12T21:40'), startTz: f('Asia/Kolkata'), endLocal: f('2027-01-12T22:55'),
+      endTz: f('Asia/Kolkata'), route: f('GOI → BLR'), service: f('6E 504'), seat: f(''), suggestedLegId: f('l2', 'low') };
+    const parsed = ReturnScanSchema.parse(fromToolInput(reply, []));
+    expect(parsed.startLocal.value).toBe('2027-01-12T21:40');
+    expect(parsed.seat.value).toBeNull();
+  });
+  it('keeps the booking reader exactly as it was (the larger one was refused by the API)', () => {
+    const props = Object.keys((BOOKING_TOOL.input_schema as { properties: object }).properties);
+    expect(props).not.toContain('returnTrip');
+    expect(props).toHaveLength(19);
+    expect(Object.keys((RETURN_TOOL.input_schema as { properties: object }).properties)).toHaveLength(10);
   });
   it('still reads a one-way reply with no journey back', () => {
     const f = (value: string) => ({ value, confidence: 'high' });
