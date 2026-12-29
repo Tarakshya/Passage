@@ -14,11 +14,14 @@ const CODES: Record<string, string> = {
   'new york': 'NYC', 'san francisco': 'SFO', 'los angeles': 'LAX', chicago: 'CHI', toronto: 'YTO',
 };
 
-/** A three-letter code for a place: the well-known one, else its first three letters. */
+/** A three-letter code for a place: the well-known one, else its first three letters.
+ *  "North Goa" or "South Goa" uses Goa's code (GOI), not "NOR". */
 export function placeCode(name: string): string {
   const plain = name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const known = CODES[plain.toLowerCase()];
   if (known) return known;
+  const words = plain.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  for (const w of [...words].reverse()) if (CODES[w]) return CODES[w];
   const letters = plain.replace(/[^A-Za-z]/g, '').toUpperCase();
   return (letters + 'XXX').slice(0, 3);
 }

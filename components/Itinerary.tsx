@@ -45,7 +45,11 @@ const NEXT_LABEL = { 'on-track': 'Next up', 'leave-soon': 'Leave soon', 'at-risk
 
 /** The one thing to act on next: what, when, and how long until you have to leave. */
 export function NextUp({ r, s, onOpen }: { r: Reservation; s: LiveStatus; onOpen: () => void }) {
-  const [head, ...rest] = r.title.split(' · ');
+  const [title, ...rest] = r.title.split(' · ');
+  // Flights and trains show their short route ("BLR → GOI") when it is airport or station codes,
+  // so it fits beside the countdown instead of being cut off.
+  const codes = isRide(r) && r.route && /^[A-Z]{3}\s*→\s*[A-Z]{3}$/.test(r.route.trim()) ? r.route.trim() : null;
+  const head = codes ?? title;
   const sub = [...rest, isRide(r) ? r.service : null, r.seat].filter(Boolean).join(' · ');
   const big = s.state === 'at-risk' ? 'Now' : s.state === 'missed' ? '—' : shortCountdown(s.minutesToLeave);
   const small = s.state === 'at-risk' ? 'You may miss it' : s.state === 'missed' ? 'Rebook?' : `Leave by ${leaveBy(s, r)}`;
