@@ -60,6 +60,23 @@ export const BOOKING_TOOL: Anthropic.Tool = {
     cancelBy: field(text(), `Free-cancellation deadline, if stated. ${LOCAL}`),
     suggestedStopId: field(text(), 'For hotels, activities, dinners: id of the trip stop this belongs to, from the trip context. Null if none fits.'),
     suggestedLegId: field(text(), 'For transit: id of the trip leg this travels, from the trip context. Null if none fits.'),
+    returnTrip: {
+      type: 'object',
+      description: 'Round-trip tickets only: the journey back, which the main fields above do not cover. Every value empty ("") for a one-way booking or a hotel.',
+      properties: {
+        title: field(text(), 'The journey back as "Origin → Destination", e.g. "Goa → Bengaluru".'),
+        startLocal: field(text(), `Departure of the journey back. ${LOCAL}`),
+        startTz: field(text(), 'IANA time zone of where the journey back starts.'),
+        endLocal: field(text(), `Arrival of the journey back. ${LOCAL}`),
+        endTz: field(text(), 'IANA time zone of where it ends.'),
+        route: field(text(), '"GOI → BLR" or station names, for the journey back.'),
+        service: field(text(), 'Flight or train number of the journey back.'),
+        seat: field(text(), 'Seat or cabin on the journey back.'),
+        suggestedLegId: field(text(), 'Id of the trip leg the journey back travels, from the trip context. Null if none fits.'),
+      },
+      required: ['title', 'startLocal', 'startTz', 'endLocal', 'endTz', 'route', 'service', 'seat', 'suggestedLegId'],
+      additionalProperties: false,
+    },
   }),
 };
 
@@ -86,6 +103,8 @@ Rules:
 - Times are local wall-clock times at that place, as printed. Do not convert time zones.
 - Dates: documents may use DD/MM or MM/DD. Use the trip dates in the context to resolve ambiguous dates, and mark them low confidence.
 - Match the booking to the trip using the stop and leg ids in the context. Only use ids that appear there.
+- A round-trip flight or train ticket covers two journeys. Record the outbound journey (the first one) in the main fields and the journey back in returnTrip. Connecting flights in the same direction are one journey: use the first departure and the final arrival. For one-way bookings and hotels, leave every returnTrip value empty.
+- The price is the total for the whole ticket; record it once, in the main fields.
 - If the image is not the kind of document asked for, set isBooking / isReceipt to false, give a one-sentence reason, and leave every other value empty ("") with low confidence.`;
 
 export interface ScanContext {
@@ -115,7 +134,8 @@ export function fromToolInput(input: unknown, numeric: string[]): unknown {
         value = Number.isFinite(n) && /\d/.test(value) ? n : null;
       }
       out[k] = { value, confidence: f.confidence };
-    } else out[k] = v;
+    } else if (v && typeof v === 'object' && !Array.isArray(v)) out[k] = fromToolInput(v, numeric);
+    else out[k] = v;
   }
   return out;
 }
