@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { fmtMoney } from '@/lib/balances';
 import { cityPhoto, type CityPhoto } from '@/lib/city-photo';
+import { mapsUrl } from '@/lib/maps';
 import { fmtDay, fmtDayLabel, fmtTime, zonedToInstant } from '@/lib/time';
 import { countryName, ticketRange } from '@/lib/home';
 import { isTransit } from '@/lib/trip';
@@ -12,7 +13,7 @@ import { LiveLine, type LiveFn } from './Itinerary';
 import { MapView } from './MapView';
 import { Icon, Sheet, STATUS_LABEL, TYPE_ICON } from './ui';
 
-export function ReservationCard({ r, live, onOpen }: { r: Reservation; live: LiveFn; onOpen: () => void }) {
+export function ReservationCard({ r, live, onOpen, city }: { r: Reservation; live: LiveFn; onOpen: () => void; city?: string }) {
   const transit = isTransit(r);
   const s = live(r);
   const startK = r.type === 'hotel' ? 'Check-in' : transit ? 'Departs' : 'Starts';
@@ -20,14 +21,20 @@ export function ReservationCard({ r, live, onOpen }: { r: Reservation; live: Liv
   const stampCls = r.status === 'booked' ? '' : r.status === 'pending' ? 'pend' : 'todo';
   const cancelOpen = r.cancelBy && zonedToInstant(r.cancelBy, r.startTz) > new Date();
   return (
-    <button className={`res-card ${s?.state ?? ''}`} onClick={onOpen} aria-label={`${r.title}, ${STATUS_LABEL[r.status]}. Edit`}>
+    // A div acting as a button, so the Maps link inside it can be a real link.
+    <div className={`res-card ${s?.state ?? ''}`} role="button" tabIndex={0} onClick={onOpen} aria-label={`${r.title}, ${STATUS_LABEL[r.status]}. Edit`}
+      onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } }}>
       <div className="top">
         <span className={`res-icon ${r.status}`}><Icon name={TYPE_ICON[r.type]} fill /></span>
         <div className="grow">
           <div className="r1">{r.title}</div>
           <div className="r2">{(transit ? [r.route, r.service] : [r.address]).filter(Boolean).join(' · ') || (transit ? 'Transit' : 'No address yet')}</div>
         </div>
-        <span className={`stamp ${stampCls}`}>{r.status === 'todo' ? 'To book' : STATUS_LABEL[r.status]}</span>
+        <div className="top-side">
+          <span className={`stamp ${stampCls}`}>{r.status === 'todo' ? 'To book' : STATUS_LABEL[r.status]}</span>
+          <a className="maps-link" href={mapsUrl(r, city)} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}
+            aria-label={`Open ${transit ? 'where it leaves from' : r.title} in Google Maps`}><Icon name="map" />Maps</a>
+        </div>
       </div>
       <div className="insets">
         <div className="inset"><div className="k">{startK}</div><div className="v">{fmtDay(r.startLocal.slice(0, 10))} · {fmtTime(r.startLocal)}</div></div>
@@ -46,7 +53,7 @@ export function ReservationCard({ r, live, onOpen }: { r: Reservation; live: Liv
           : <div className="note-ok" style={{ color: 'var(--muted)' }}><Icon name="block" />Free cancellation ended {fmtDay(r.cancelBy.slice(0, 10))}</div>
       )}
       {s && <LiveLine s={s} r={r} />}
-    </button>
+    </div>
   );
 }
 
@@ -63,9 +70,9 @@ export function StopSheet({ trip, stop, live, me, onClose, onOpen, onAdd, onSave
   const [shown, setShown] = useState(false);
   useEffect(() => {
     let live = true;
-    void cityPhoto(stop.name, stop.country, countryName(stop.country)).then(p => { if (live) setPhoto(p); });
+    void cityPhoto(stop.name, stop.country, countryName(stop.country), { lat: stop.lat, lng: stop.lng }).then(p => { if (live) setPhoto(p); });
     return () => { live = false; };
-  }, [stop.name, stop.country]);
+  }, [stop.name, stop.country, stop.lat, stop.lng]);
   return (
     <Sheet
       label={`${stop.name} reservations`}
@@ -80,7 +87,7 @@ export function StopSheet({ trip, stop, live, me, onClose, onOpen, onAdd, onSave
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className="city-photo" src={photo.src} alt="" onLoad={() => setShown(true)} onError={() => setPhoto(null)} />
               <div className="photo-tint" />
-              <a className="photo-credit" href={photo.page} target="_blank" rel="noreferrer">Photo · Wikipedia</a>
+              <a className="photo-credit" href={photo.page} target="_blank" rel="noreferrer">{photo.title ? `${photo.title} · Wikipedia` : 'Photo · Wikipedia'}</a>
             </>
           )}
           <div className="title">
@@ -102,7 +109,7 @@ export function StopSheet({ trip, stop, live, me, onClose, onOpen, onAdd, onSave
           <div key={d}>
             <div className="day-label">{fmtDayLabel(d)}</div>
             <div style={{ display: 'grid', gap: 10 }}>
-              {mine.filter(r => r.startLocal.startsWith(d)).map(r => <ReservationCard key={r.id} r={r} live={live} onOpen={() => onOpen(r)} />)}
+              {mine.filter(r => r.startLocal.startsWith(d)).map(r => <ReservationCard key={r.id} r={r} live={live} city={stop.name} onOpen={() => onOpen(r)} />)}
             </div>
           </div>
         ))}
