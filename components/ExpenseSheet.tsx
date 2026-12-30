@@ -35,7 +35,8 @@ export function ExpenseSheet({ trip, me, initial, onSave, onDelete, onClose, not
   const [amount, setAmount] = useState(shown != null && initial ? (shown / 10 ** CURRENCY_DECIMALS[initial.currency]).toFixed(CURRENCY_DECIMALS[initial.currency]) : '');
   const [currency, setCurrency] = useState<Currency>(initial?.currency ?? trip.baseCurrency);
   const [payer, setPayer] = useState(initial?.payerId ?? me);
-  const [split, setSplit] = useState<string[]>(initial?.splitWith ?? trip.travelers.map(t => t.id));
+  // A new expense starts with only the person adding it; they tap whoever else shares the bill.
+  const [split, setSplit] = useState<string[]>(initial?.splitWith ?? (trip.travelers.some(t => t.id === me) ? [me] : []));
   const [date, setDate] = useState(initial?.date ?? todayIn(tz));
   const [category, setCategory] = useState<Expense['category']>(initial?.category ?? 'food');
   const [scanned, setScanned] = useState(initial?.autoScanned ?? false);
@@ -187,8 +188,15 @@ export function ExpenseSheet({ trip, me, initial, onSave, onDelete, onClose, not
               <Icon name={split.includes(t.id) ? 'check' : 'add'} />{t.id === me ? 'You' : t.name}
             </button>
           ))}
+          {trip.travelers.length > 2 && split.length < trip.travelers.length && (
+            <button className="chip small" onClick={() => setSplit(trip.travelers.map(t => t.id))}><Icon name="group" />Everyone</button>
+          )}
         </div>
-        {tried && errors.split ? <div className="help warn">{errors.split}</div> : perHead !== null && split.length > 1 && <div className="help">{fmtMoney(perHead, currency)} each</div>}
+        {tried && errors.split
+          ? <div className="help warn">{errors.split}</div>
+          : split.length === 1 && split[0] === me && trip.travelers.length > 1
+            ? <div className="help">Just you for now. Tap anyone else who shares this bill.</div>
+            : perHead !== null && split.length > 1 && <div className="help">{fmtMoney(perHead, currency)} each</div>}
       </div>
 
       <div className="field">
